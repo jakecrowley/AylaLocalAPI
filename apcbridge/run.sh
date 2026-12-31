@@ -51,6 +51,9 @@ if [[ ! -f "$DATA_DIR/config.json" ]]; then
     python3 /app/login.py "$APC_EMAIL" "$APC_PASSWORD"
 fi
 
+# Lets the bridge sign in again by itself if the cloud token can no longer be refreshed.
+export APC_EMAIL APC_PASSWORD
+
 ARGS=(--mqtt-ip "$MQTT_HOST" --mqtt-port "$MQTT_PORT")
 [[ -n "$MQTT_USER" ]] && ARGS+=(--mqtt-user "$MQTT_USER")
 [[ -n "$MQTT_PASS" ]] && ARGS+=(--mqtt-pass "$MQTT_PASS")
