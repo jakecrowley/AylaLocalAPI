@@ -12,9 +12,9 @@ if __name__ == "__main__":
     parser.add_argument("password", help="Password for the Ayla API", type=str)
     args = parser.parse_args()
 
-    access_token = login(args.email, args.password)
-    devices = getDevices(access_token)
+    tokens = login(args.email, args.password)
+    devices = getDevices(tokens["auth_token"])
 
     with open("config.json", "w") as f:
-        f.write(jsonpickle.encode({'auth_token': access_token, 'devices': devices}, indent=4, unpicklable=False))
+        f.write(jsonpickle.encode({**tokens, 'devices': devices}, indent=4, unpicklable=False))
         logging.info(f"Retrieved {len(devices)} devices.")

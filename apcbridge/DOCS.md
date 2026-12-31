@@ -56,14 +56,15 @@ Supervisor — you can leave `mqtt_host`, `mqtt_user` and `mqtt_pass`
 Your APC outlets/USB ports should appear automatically in Home Assistant via
 MQTT discovery as switches.
 
-After the first successful start you can clear `apc_email` and `apc_password`
-— the local key is cached in `/data/config.json`.
+Keep `apc_email` and `apc_password` set after the first start. The local key
+is cached in `/data/config.json`, but the bridge signs in again with them when
+the cloud token expires, which it needs to find a device whose IP changed.
 
 ## Configuration
 
 | Option | Description | Default |
 | --- | --- | --- |
-| `apc_email` | Email of your APC Home account. Required only on first start to fetch device keys. | `""` |
+| `apc_email` | Email of your APC Home account. Used on first start to fetch device keys and later to renew the cloud token. | `""` |
 | `apc_password` | Password of your APC Home account. | `""` |
 | `bind_ip` | IP the bridge listens on for the APC device callback. Auto-detected if empty. | `""` |
 | `mqtt_host` | MQTT broker host. Empty = auto-discover the Mosquitto add-on via Supervisor. | `""` |
