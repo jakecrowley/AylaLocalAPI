@@ -24,11 +24,6 @@ def get_ip():
         s.close()
     return IP
 
-def send_ping_forever(api: APCAPI, device: Device):
-    while True:
-        device.ping()
-        time.sleep(30)
-
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
 
@@ -75,7 +70,7 @@ if __name__ == "__main__":
         time.sleep(0.25)
 
     for device in api.devices:
-        threading.Thread(target=send_ping_forever, args=[api, device]).start()
+        threading.Thread(target=device.ping_forever).start()
 
     def mqtt_on_connect(client: mqtt.Client, userdata, flags, reason_code, properties):
         logging.info(f"Connected to MQTT server with result code {reason_code}")
@@ -111,6 +106,7 @@ if __name__ == "__main__":
     def mqtt_on_message(client: mqtt.Client, userdata, msg):
         dev_info = msg.topic.split('/')[2].split('-')
         device = api.get_device_by_sn(dev_info[0])
+        # Only queues the command, so the status below reaches Home Assistant without waiting for the device.
         device.set_property(dev_info[1], 1 if msg.payload == b'on' else 0)
         client.publish(f"homeassistant/switch/{dev_info[0]}-{dev_info[1]}/status", msg.payload.decode(), retain=True)
         logging.info("MQTT: " + msg.topic + " - " + str(msg.payload))

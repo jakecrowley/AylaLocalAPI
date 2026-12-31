@@ -10,7 +10,7 @@ import requests
 import os
 import AylaCloudAPI
 
-PING_TIMEOUT = 5            # seconds to wait for the device on each local request
+PING_TIMEOUT = 10           # seconds to wait for the device on each local request
 PING_RETRIES = 3
 IP_REFRESH_COOLDOWN = 300   # minimum seconds between cloud lookups of device IPs
 
@@ -33,7 +33,8 @@ class APCAPIHttpServer(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
 
-            dataPendJsonStr = json.dumps(device.data_pending).replace(" ", "")
+            # Take the queued commands atomically so one arriving right now is not lost.
+            dataPendJsonStr = json.dumps(device.take_pending()).replace(" ", "")
             data = b'{"seq_no":' + str(device.seq_no).encode('utf-8') + b',"data":' + dataPendJsonStr.encode('utf-8') + b'}'
             device.seq_no += 1
 
@@ -43,7 +44,6 @@ class APCAPIHttpServer(BaseHTTPRequestHandler):
 
             self._set_response()
             self.wfile.write(resp.encode('utf-8'))
-            device.data_pending = {}
 
             logging.info(f"GET request\nHost: {host_ip}\nPath: {self.path}\nPlaintext Response: {data}\nEncrypted Response: {resp}\n")
 
@@ -154,6 +154,9 @@ class Device:
         self.crypt_config: APCEncryption = None
         self.seq_no = 1
         self.data_pending = {}
+        self._pending_lock = threading.Lock()
+        # Set when a command is queued, so the ping loop notifies the device right away.
+        self.wake = threading.Event()
 
         self.properties = []
         for prop in properties:
@@ -209,12 +212,29 @@ class Device:
         return None
 
     def set_property(self, name, value):
+        """Queue a new value for the device. Returns at once; the ping loop delivers it."""
         prop = self.get_property(name)
-        prop.set_value(value)
-        if "properties" not in self.data_pending:
-            self.data_pending["properties"] = []
-        self.data_pending["properties"].append(prop.toJSON())
-        self.ping(notify=1)
+        with self._pending_lock:
+            prop.set_value(value)
+            # Keep only the latest value per property.
+            queued = [p for p in self.data_pending.get("properties", []) if p["property"]["name"] != name]
+            queued.append(prop.toJSON())
+            self.data_pending["properties"] = queued
+        self.wake.set()
+
+    def take_pending(self):
+        with self._pending_lock:
+            pending = self.data_pending
+            self.data_pending = {}
+        return pending
+
+    def ping_forever(self, interval=30):
+        """Ping every `interval` seconds, or notify immediately when a command is queued."""
+        self.ping()
+        while True:
+            notify = self.wake.wait(interval)
+            self.wake.clear()
+            self.ping(notify=1 if notify else 0)
 
 class APCAPI:
     server: HTTPServer

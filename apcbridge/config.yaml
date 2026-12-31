@@ -1,5 +1,5 @@
 name: APC Bridge
-version: "1.0.1"
+version: "1.0.2"
 slug: apcbridge
 description: Local control of APC SurgeArrest smart surge protectors bridged to MQTT for Home Assistant.
 url: "https://github.com/jogeraca/APCBridge"
